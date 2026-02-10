@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Chat</h2>
+
+<div id="chatBox" style="
+    height:300px;
+    border:1px solid #ccc;
+    padding:10px;
+    overflow-y:auto;
+    margin-bottom:10px;
+"></div>
+
+<textarea id="messageInput" placeholder="Type message..." style="width:100%"></textarea>
+<br><br>
+<button onclick="sendMessage()">Send</button>
+
+<script>
+
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+        const cookies = document.cookie.split(";");
+        for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.startsWith(name + "=")) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+
+
+function createRoom() {
+
+    if (!selectedUserId || selectedUserId === CURRENT_USER_ID) {
+        console.warn("Invalid or self user selected");
+        return;
+    }
+
+    fetch("/api/room/create/", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({ user_id: selectedUserId })
+    })
+    .then(res => res.json())
+    .then(data => {
+
+        console.log("Room Create API Response:", data);
+
+        if (data.error) {
+            console.error(data.error);
+            return;
+        }
+
+        roomId = data.room.id;
+        loadMessages();
+
+        if (!window.chatInterval) {
+            window.chatInterval = setInterval(loadMessages, 3000);
+        }
+    });
+}
+
+createRoom();
+
+
+
+function loadMessages() {
+
+    if (!roomId) return;
+
+    fetch(`/api/message/${roomId}/`, {
+        credentials: "include"
+    })
+    .then(res => res.json())
+    .then(messages => {
+
+        const box = document.getElementById("chatBox");
+        box.innerHTML = "";
+
+        messages.forEach(msg => {
+            const p = document.createElement("p");
+
+            
+            const name = msg.sender_username || "Unknown";
+            p.innerText = `${name}: ${msg.text}`;
+
+            box.appendChild(p);
+        });
+
+        box.scrollTop = box.scrollHeight;
+    });
+}
+
+function sendMessage() {
+
+    const input = document.getElementById("messageInput");
+    const text = input.value.trim();
+
+    if (!text || !roomId) return;
+
+    fetch("/api/message/send/", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({
+            room_id: roomId,
+            text: text
+        })
+    })
+    .then(res => res.json())
+    .then(() => {
+        input.value = "";
+        loadMessages();
+    });
+}
+
+</script>
+
+{% endblock %}

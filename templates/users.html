@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Select User</h2>
+
+<div id="usersList">
+    <p>Loading users...</p>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    fetch("/api/users/", {
+        credentials: "include"
+    })
+    .then(response => response.json())
+    .then(data => {
+        const box = document.getElementById("usersList");
+        box.innerHTML = "";
+
+        if (!data || data.length === 0) {
+            box.innerHTML = "<p>No users found</p>";
+            return;
+        }
+
+        data.forEach(user => {
+
+            // apne aap ko list me na dikhane ke liye
+            if (user.is_me === true) return;
+
+            const row = document.createElement("div");
+            row.style.display = "flex";
+            row.style.justifyContent = "space-between";
+            row.style.alignItems = "center";
+            row.style.marginBottom = "10px";
+
+            row.innerHTML = `
+                <span>${user.username}</span>
+                <button onclick="startChat(${user.id})">Chat</button>
+            `;
+
+            box.appendChild(row);
+        });
+    })
+    .catch(err => {
+        document.getElementById("usersList").innerHTML =
+            "<p style='color:red'>Error loading users</p>";
+        console.error(err);
+    });
+});
+
+function startChat(userId){
+    window.location.href = `/api/chat-page/?user=${userId}`;
+}
+</script>
+
+{% endblock %}
